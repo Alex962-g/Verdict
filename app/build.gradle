@@ -1,0 +1,6 @@
+plugins { id "com.android.application" version "8.5.2" }
+android {
+    namespace "com.verdict.app"
+    compileSdk 34
+    defaultConfig { applicationId "com.verdict.app"; minSdk 24; targetSdk 34; versionCode 1; versionName "0.1" }
+}

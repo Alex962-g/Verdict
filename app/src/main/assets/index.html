@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>VERDICT</title>
+<meta name="claude:search" content="VERDICT is a Russian-language movie picker prototype styled as a courtroom. One person gets a single film per day, or a couple picks in secret and a random verdict is delivered.">
+<style>
+:root{--wood:#24160f;--panel:#3a2519;--paper:#e8dcc0;--ink:#24180f;--brass:#c49a52;--seal:#9c1f1f;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:repeating-linear-gradient(90deg,#24160f 0 46px,#2a1a11 46px 48px);color:var(--paper);font:17px/1.45 Georgia,'Times New Roman',serif;min-height:100vh}
+main{max-width:460px;margin:auto;padding:24px 16px;text-align:center}
+h1{font-size:52px;letter-spacing:.12em;color:var(--brass);margin:8px 0;border-block:3px double var(--brass)}
+h2{font-size:25px;margin:18px 0 10px}
+button{font:inherit;display:block;width:100%;margin:10px 0;padding:14px;background:var(--panel);color:var(--paper);border:1px solid var(--brass);cursor:pointer}
+button.main{background:var(--brass);color:var(--ink);font-weight:bold}
+button.small{font-size:14px;padding:8px;border-style:dashed;opacity:.75}
+button:focus-visible,select:focus-visible{outline:3px solid #fff}
+label{display:block;text-align:left;margin:10px 0 2px}
+select{width:100%;font:inherit;padding:10px;background:var(--paper);color:var(--ink);border:0}
+.film{display:flex;gap:12px;text-align:left;background:var(--paper);color:var(--ink);padding:10px;margin:12px 0;position:relative;transition:opacity .6s}
+.poster{overflow:hidden;background:#333;flex:0 0 96px;height:140px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;color:#f3e9d2;font-size:14px;font-weight:bold;border:4px double var(--brass);overflow-wrap:anywhere}
+.film h3{margin:0;font-size:18px}.film p{margin:5px 0;font-size:14px}
+.film button{background:var(--ink);margin:6px 0 0;padding:8px}
+.out{opacity:.2}
+.stamp{display:inline-block;color:var(--seal);border:5px double var(--seal);padding:2px 16px;font-size:34px;font-weight:bold;letter-spacing:.14em;transform:rotate(-9deg);background:var(--paper);margin:8px;animation:hit .35s ease-in}
+@keyframes hit{from{transform:scale(2.6) rotate(-9deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.stamp{animation:none}}
+:root{--bg:repeating-linear-gradient(90deg,#24160f 0 46px,#2a1a11 46px 48px)}
+:root[data-s=cinema]{--panel:#5c121c;--paper:#f6e7c1;--ink:#2b0b0f;--brass:#e0b44c;--seal:#8a1220;--bg:radial-gradient(circle at 50% 0,#7a1c28,#2b070c 70%) fixed}
+:root[data-s=neon]{--panel:#1b1440;--paper:#e9f6ff;--ink:#120c2e;--brass:#35e0ff;--seal:#d0147a;--bg:linear-gradient(#0d0824,#240b40) fixed}
+body{background:var(--bg);background-color:var(--ink)}
+button{border-radius:999px;box-shadow:0 3px 0 #0007;transition:transform .1s}
+button:active{transform:translateY(2px);box-shadow:none}
+.film{border-radius:16px}.poster{overflow:hidden;background:#333;border-radius:10px}
+.lab{text-align:left;margin:16px 0 6px;color:var(--brass)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{width:auto;margin:0;padding:7px 14px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--brass);color:var(--ink);font-weight:bold}
+[data-s=cinema] .film{border-left:8px dotted var(--seal)}
+[data-s=cinema] button{background:#f6e7c1;color:#5c121c;border:2px solid #d62f3f}
+[data-s=cinema] button.main,[data-s=cinema] button[aria-pressed=true]{background:#d62f3f;color:#fff;border-color:#f6e7c1;font-weight:bold}
+[data-s=cinema] .film button{background:#d62f3f;color:#fff}
+[data-s=neon] h1{color:#fff;text-shadow:0 0 8px #ff3fb0,0 0 22px #ff3fb0}
+[data-s=neon] button{box-shadow:0 0 10px #35e0ff66}
+img{width:100%;height:100%;object-fit:cover}
+input{width:100%;font:inherit;padding:12px;border-radius:12px;border:1px solid var(--brass)}
+.note{font-size:12px;opacity:.7}
+</style></head><body><main id="app"></main>
+<script>
+const Y={'Любой':[1900,2100],'До 2000':[1900,1999],'2000–2009':[2000,2009],'2010–2015':[2010,2015],'С 2016':[2016,2100]};
+const app=document.getElementById('app');
+let G=[],mem={},dev=false,sides,picks,shown,pool,note='';
+const day=()=>new Date().toLocaleDateString('sv');
+const get=k=>{try{return JSON.parse(localStorage.getItem('v_'+k))}catch(e){return mem[k]}};
+const set=(k,v)=>{mem[k]=v;try{localStorage.setItem('v_'+k,JSON.stringify(v))}catch(e){}};
+const today=k=>{const v=get(k);return v&&v.day===day()?v:null};
+const mix=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+function knock(){try{navigator.vibrate&&navigator.vibrate(60);const c=knock.c||(knock.c=new AudioContext()),o=c.createOscillator(),g=c.createGain();o.frequency.value=110;g.gain.setValueAtTime(.5,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.18);o.connect(g).connect(c.destination);o.start();o.stop(c.currentTime+.2)}catch(e){}}
+function view(h){app.innerHTML=h;scrollTo(0,0)}
+function btn(t,f,cls){const b=document.createElement('button');b.textContent=t;b.className=cls||'';b.onclick=f;app.append(b);return b}
+async function api(path,q,key){const p=new URLSearchParams({api_key:key||get('key'),language:'ru-RU',...q});const r=await fetch('https://api.themoviedb.org/3/'+path+'?'+p);if(!r.ok)throw r.status;return r.json()}
+function fail(e){view('<h2>Заседание прервано</h2><p>'+(e===401?'TMDB не принял ключ.':'Нет связи с TMDB. Проверь интернет.')+'</p>');btn('На главную',home,'main');if(e===401)btn('Ввести ключ заново',askKey)}
+function card(f){const e=document.createElement('div');e.className='film';const g=f.g.map(i=>(G.find(x=>x.id===i)||{}).name).filter(Boolean).join(', ');
+e.innerHTML=`<div class="poster">${f.p?`<img src="https://image.tmdb.org/t/p/w342${f.p}" alt="">`:esc(f.n)}</div><div><h3>${esc(f.n)}</h3><p>${f.y}, ${esc(g)}</p><p>${esc(f.d.length>180?f.d.slice(0,180)+'…':f.d||'Описания нет.')}</p></div>`;app.append(e);return e}
+const sel=(id,t,list)=>`<p class="lab">${t}</p><div class="chips" id="${id}">${list.map((x,i)=>`<button type="button" aria-pressed="${!i}" onclick="chip(this)">${x}</button>`).join('')}</div>`;
+const val=id=>document.querySelector('#'+id+' [aria-pressed=true]').textContent;
+function chip(b){[...b.parentNode.children].forEach(c=>c.setAttribute('aria-pressed',c===b))}
+const gid=n=>(G.find(x=>x.name===n)||{}).id;
+const names=first=>[first,...G.map(x=>x.name)];
+const S={'':'Зал суда',cinema:'Старое кино',neon:'Неоновый нуар'};
+function styles(){const d=document.createElement('div');d.className='chips';d.style.cssText='justify-content:center;margin:18px 0';for(const k in S){const b=document.createElement('button');b.textContent=S[k];b.setAttribute('aria-pressed',(document.documentElement.dataset.s||'')===k);b.onclick=()=>{document.documentElement.dataset.s=k;home()};d.append(b)}app.append(d)}
+
+function askKey(){view('<h1>VERDICT</h1><p>Вставь API Key из TMDB. Он сохранится только на этом телефоне.</p><input id="k" autocomplete="off"><p id="err"></p>');
+btn('Сохранить',async()=>{const k=document.getElementById('k').value.trim();try{G=(await api('genre/movie/list',{},k)).genres;set('key',k);home()}catch(e){document.getElementById('err').textContent=e===401?'Ключ не подошёл.':'Нет связи с TMDB.'}},'main')}
+function home(){view('<h1>VERDICT</h1><p>Суд выбирает фильм. Обжалованию не подлежит.</p>');
+btn('Без права отказа',solo,'main');btn('На двоих',duo,'main');styles();
+btn('Режим разработчика: '+(dev?'вкл':'выкл'),()=>{dev=!dev;home()},'small');
+if(dev){btn('Сбросить день',()=>{set('solo',null);set('duo',null);home()},'small');btn('Сменить ключ',askKey,'small')}
+app.insertAdjacentHTML('beforeend','<p class="note">This product uses the TMDB API but is not endorsed or certified by TMDB.</p>')}
+
+// Случайные фильмы по условиям: сначала узнаём число страниц, потом берём случайную
+async function find(q){q={include_adult:false,'vote_count.gte':200,...q};const first=await api('discover/movie',q);const max=Math.min(first.total_pages,500);if(!max)return[];
+const r=await api('discover/movie',{...q,page:1+(Math.random()*max|0)});let l=r.results;
+if(l.length<12&&max>1)l=[...new Map([...l,...first.results].map(m=>[m.id,m])).values()];
+return mix(l).map(m=>({id:m.id,n:m.title,y:(m.release_date||'').slice(0,4),g:m.genre_ids,d:m.overview,p:m.poster_path}))}
+const dates=([a,b])=>({'primary_release_date.gte':a+'-01-01','primary_release_date.lte':b>=new Date().getFullYear()?day():b+'-12-31'});
+
+function solo(){if(today('solo'))return soloResult();
+view('<h2>Без права отказа</h2>'+sel('g','Жанр',names('Любой'))+sel('y','Годы',Object.keys(Y))+'<p id="err"></p>');
+const go=btn('Вынести вердикт',async()=>{go.disabled=true;const g=gid(val('g'));try{const l=await find({...dates(Y[val('y')]),...(g&&{with_genres:g})});
+if(!l.length){go.disabled=false;document.getElementById('err').textContent='Ничего не нашлось. Измени жанр или годы.';return}
+set('solo',{day:day(),f:l[0]});knock();soloResult()}catch(e){fail(e)}},'main');btn('Назад',home)}
+function soloResult(){const v=today('solo');if(!v)return home();view('<div class="stamp">VERDICT</div>');card(v.f);
+const done=a=>{set('solo',{...v,answer:a});soloResult()};
+if(v.answer)view(app.innerHTML+`<p>${v.answer}</p><p>Следующее дело завтра.</p>`);else{
+btn('Смотрю',()=>done('Приговор принят. Приятного просмотра.'),'main');
+btn('Не буду смотреть',()=>{view('<h2>Почему нет?</h2>'+sel('r','Причина',['Уже смотрел','Нет настроения','Не мой жанр','Другое']));btn('Записать в протокол',()=>done('Отказ записан: '+val('r').toLowerCase()+'.'),'main')})}
+btn('На главную',home)}
+
+const who=['Парень','Девушка'];
+function duo(){if(today('duo'))return duoResult();sides=[];pass(0,()=>form(0))}
+function pass(i,next){view(`<h2>Передайте телефон</h2><p>Слово предоставляется стороне: <b>${who[i]}</b>.<br>Вторая сторона не подглядывает.</p>`);btn('Телефон у меня',next,'main');btn('Прервать заседание',home,'small')}
+function form(i){view(`<h2>${who[i]}: показания</h2>`+sel('g','Хочу жанр',names('Любой'))+sel('x','Точно не хочу',names('Ничего'))+sel('y','Годы',Object.keys(Y)));
+btn('Подтвердить',()=>{sides[i]={g:gid(val('g')),x:gid(val('x')),y:Y[val('y')]};i?build():pass(1,()=>form(1))},'main')}
+async function build(){view('<h2>Суд изучает дело…</h2>');const want=[...new Set(sides.map(s=>s.g).filter(Boolean))],ban=sides.map(s=>s.x).filter(Boolean);
+const lo=Math.max(...sides.map(s=>s.y[0])),hi=Math.min(...sides.map(s=>s.y[1]));
+const span=[Math.min(...sides.map(s=>s.y[0])),Math.max(...sides.map(s=>s.y[1]))];
+const q=(j,y)=>({...dates(y),...(want.length&&{with_genres:want.join(j)}),...(ban.length&&{without_genres:ban.join(',')})});
+try{note='';let l=await find(q(',',lo<=hi?[lo,hi]:span));
+if(l.length<12){note='Общего слишком мало, суд расширил поиск. Запреты соблюдены.';const more=await find(q('|',span));l=[...new Map([...l,...more].map(m=>[m.id,m])).values()]}
+if(l.length<12){view('<h2>Дело не складывается</h2><p>Слишком строгие условия. Ответьте ещё раз.</p>');btn('Заново',duo,'main');return}
+pool=mix(l);picks=[];shown=0;turn()}catch(e){fail(e)}}
+function turn(){if(shown===4){set('duo',{day:day(),films:picks,win:picks[Math.random()*4|0].id});return trial()}
+const i=shown%2;pass(i,()=>{view(`<h2>${who[i]}: выбери одно дело</h2><p>Раунд ${shown<2?1:2} из 2. ${note}</p>`);
+pool.slice(shown*3,shown*3+3).forEach(f=>{const b=document.createElement('button');b.textContent='Выбрать';b.onclick=()=>{picks.push(f);shown++;knock();turn()};card(f).lastChild.append(b)})})}
+function trial(){const v=today('duo');view('<h2>Суд удаляется на совещание</h2><p>Покажите экран обеим сторонам.</p>');const cards=v.films.map(card);
+btn('Огласить приговор',function(){this.remove();mix([0,1,2,3].filter(k=>v.films[k].id!==v.win)).forEach((k,n)=>setTimeout(()=>{if(cards[k].isConnected){cards[k].classList.add('out');knock()}},900*(n+1)));
+setTimeout(()=>{if(cards[0].isConnected)duoResult()},3800)},'main')}
+function duoResult(){const v=today('duo');if(!v)return home();view('<div class="stamp">VERDICT</div>');card(v.films.find(f=>f.id===v.win));view(app.innerHTML+'<p>Приговор окончательный. Следующее дело завтра.</p>');knock();btn('На главную',home)}
+async function start(){if(!get('key'))return askKey();view('<h1>VERDICT</h1><p>Открываем заседание…</p>');try{G=(await api('genre/movie/list',{})).genres;home()}catch(e){view('<h2>Нет связи с TMDB</h2>');btn('Повторить',start,'main');btn('Ввести ключ заново',askKey)}}
+start();
+</script></body></html>
